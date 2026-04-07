@@ -5,6 +5,7 @@ import {
   getLedger,
   getBalance,
 } from "@/lib/services/deposit.service";
+import { CampaignLockedError } from "@/lib/services/campaign.service";
 
 export async function GET(req: NextRequest) {
   const customerId = req.nextUrl.searchParams.get("customerId");
@@ -63,6 +64,17 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
+    if (error instanceof CampaignLockedError) {
+      return NextResponse.json(
+        {
+          error: error.code,
+          message: error.message,
+          campaignId: error.campaignId,
+          status: error.status,
+        },
+        { status: 409 }
+      );
+    }
     console.error("Deposit error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "처리 실패" },

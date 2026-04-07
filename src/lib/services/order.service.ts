@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/db";
-import { isOrderCreationBlocked } from "@/lib/services/campaign.service";
+import {
+  assertCampaignMutable,
+  isOrderCreationBlocked,
+} from "@/lib/services/campaign.service";
 
 export class OrderCreationBlockedError extends Error {
   code = "CAMPAIGN_NOT_ACCEPTING_ORDERS" as const;
@@ -108,8 +111,10 @@ export async function updateOrderStatus(params: {
 }) {
   const order = await prisma.order.findUnique({
     where: { id: params.orderId },
+    include: { campaign: { select: { id: true, status: true } } },
   });
   if (!order) throw new Error("Order not found");
+  assertCampaignMutable(order.campaign);
 
   return prisma.$transaction([
     prisma.order.update({

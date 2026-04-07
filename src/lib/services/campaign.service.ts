@@ -44,6 +44,31 @@ export function isOrderCreationBlocked(status: string): boolean {
   return status === "DRAFT" || status === "CLOSED" || status === "SETTLED";
 }
 
+/** 캠페인 전체 잠금 상태(수정·삭제 불가) */
+export function isCampaignLocked(status: string): boolean {
+  return status === "SETTLED";
+}
+
+export class CampaignLockedError extends Error {
+  code = "CAMPAIGN_LOCKED" as const;
+  constructor(
+    public campaignId: string,
+    public status: string
+  ) {
+    super("정산완료된 캠페인은 수정할 수 없습니다");
+    this.name = "CampaignLockedError";
+  }
+}
+
+export function assertCampaignMutable(campaign: {
+  id: string;
+  status: string;
+}) {
+  if (isCampaignLocked(campaign.status)) {
+    throw new CampaignLockedError(campaign.id, campaign.status);
+  }
+}
+
 type OrderLike = {
   status: string;
   totalAmount: number;

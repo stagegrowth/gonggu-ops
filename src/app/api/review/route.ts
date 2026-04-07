@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getReviewQueue, reviewIntent } from "@/lib/services/chat.service";
 import { OrderCreationBlockedError } from "@/lib/services/order.service";
+import { CampaignLockedError } from "@/lib/services/campaign.service";
 
 export async function GET(req: NextRequest) {
   const status = req.nextUrl.searchParams.get("status") || "PENDING";
@@ -52,6 +53,17 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof CampaignLockedError) {
+      return NextResponse.json(
+        {
+          error: error.code,
+          message: error.message,
+          campaignId: error.campaignId,
+          status: error.status,
+        },
+        { status: 409 }
+      );
+    }
     if (error instanceof OrderCreationBlockedError) {
       return NextResponse.json(
         {

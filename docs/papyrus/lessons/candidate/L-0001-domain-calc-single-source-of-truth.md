@@ -2,11 +2,12 @@
 id: L-0001
 created: 2026-04-07
 last_seen: 2026-04-07
-hit_count: 1
+hit_count: 2
 status: candidate
 severity: medium
 tags: [architecture, sot, duplication]
-source_records: [2026-04-07-campaign-status-transition]
+source_records: [2026-04-07-campaign-status-transition, 2026-04-07-settled-lock-guards]
+promotion_candidate: true
 ---
 
 # 동일 도메인 계산은 서버 SoT 함수를 import 해 재사용하고 페이지에서 재구현 금지
@@ -18,3 +19,7 @@ source_records: [2026-04-07-campaign-status-transition]
 **나쁜 예 → 좋은 예**
 - 나쁨: page.tsx 에서 `orders.filter(o => o.status !== 'PAID').reduce(...)` 로 미수금 재계산
 - 좋음: `import { computeUnpaid } from '@/lib/services/campaign.service'` 후 호출
+
+**Hits**
+- 2026-04-07 (campaign-status-transition): `campaigns/[id]/page.tsx` `unpaidRevenue` 휴리스틱과 `computeUnpaid` 공존 발견
+- 2026-04-07 (settled-lock-guards): 실제 교체 완료. `settlement.service.ts` 에 같은 패턴 잔여 발견 — hit_count >= 2 → promoted 승격 검토
