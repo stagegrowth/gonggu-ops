@@ -11,6 +11,14 @@
 4. `docs/papyrus/projects/gonggu-ops/records/` 의 최근 파일 1~3건
 5. **`docs/papyrus/lessons/active/` 의 모든 파일** — 이번 세션에서 반드시 지킬 규칙들. 이 단계는 생략 금지.
 
+## 자동 사이클 (Multi-Agent)
+
+`/auto-cycle` 슬래시 커맨드로 한 사이클(설계→구현→테스트→리뷰→문서화→커밋/PR)을 자동 실행할 수 있다.
+- 백로그: `docs/papyrus/backlog.md`
+- 에이전트: `.claude/agents/{planner,implementer,tester,reviewer,doc-keeper}.md`
+- 게이트: 작업 선정 후 / 커밋 전 — 사용자 승인 필수
+- 사이클 1회 = 작업 1건. 사용자가 큰 작업을 요청하면 backlog 에 분할해 등록한 뒤 사이클을 돌리는 것을 권장.
+
 ## Feedback Loop (Lessons)
 
 - 사용자가 무언가를 **지적/교정**하면 즉시 `/lesson "<지적 내용>"` 슬래시 커맨드를 호출하여 기록한다. 같은 지적을 두 번 받지 않는 것이 목표.
