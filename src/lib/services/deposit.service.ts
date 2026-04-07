@@ -1,4 +1,14 @@
 import { prisma } from "@/lib/db";
+import { assertCampaignMutable } from "@/lib/services/campaign.service";
+
+async function assertOrderCampaignMutable(orderId?: string) {
+  if (!orderId) return;
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: { campaign: { select: { id: true, status: true } } },
+  });
+  if (order) assertCampaignMutable(order.campaign);
+}
 
 /**
  * 예치금 원장 서비스
@@ -20,6 +30,7 @@ export async function addDeposit(params: {
   orderId?: string;
 }) {
   if (params.amount <= 0) throw new Error("충전 금액은 양수여야 합니다");
+  await assertOrderCampaignMutable(params.orderId);
 
   const currentBalance = await getBalance(params.customerId);
   const newBalance = currentBalance + params.amount;
@@ -51,6 +62,7 @@ export async function withdrawDeposit(params: {
   orderId?: string;
 }) {
   if (params.amount <= 0) throw new Error("차감 금액은 양수여야 합니다");
+  await assertOrderCampaignMutable(params.orderId);
 
   const currentBalance = await getBalance(params.customerId);
   if (currentBalance < params.amount) {
@@ -88,6 +100,7 @@ export async function refundDeposit(params: {
   orderId?: string;
 }) {
   if (params.amount <= 0) throw new Error("환불 금액은 양수여야 합니다");
+  await assertOrderCampaignMutable(params.orderId);
 
   const currentBalance = await getBalance(params.customerId);
   const newBalance = currentBalance + params.amount;

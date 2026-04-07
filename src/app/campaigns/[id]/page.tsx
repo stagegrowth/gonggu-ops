@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import StatusActions from "./status-actions";
+import { computeUnpaid } from "@/lib/services/campaign.service";
 
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
   DRAFT: { label: "준비", color: "bg-gray-100 text-gray-700" },
@@ -51,10 +52,9 @@ export default async function CampaignDetailPage({
   const totalOrders = orders.length;
   const activeOrders = orders.filter((o) => o.status !== "CANCELLED");
   const totalRevenue = activeOrders.reduce((s, o) => s + o.totalAmount, 0);
-  const paidRevenue = activeOrders
-    .filter((o) => ["PAID", "PREPARING", "SHIPPING", "COMPLETED"].includes(o.status))
-    .reduce((s, o) => s + o.totalAmount, 0);
-  const unpaidRevenue = totalRevenue - paidRevenue;
+  // SoT: computeUnpaid (주문총액 - CONFIRMED 결제합, 취소주문 제외)
+  const unpaidRevenue = computeUnpaid(campaign);
+  const paidRevenue = totalRevenue - unpaidRevenue;
   const uniqueCustomers = new Set(activeOrders.map((o) => o.customerId)).size;
 
   // 상태별 카운트

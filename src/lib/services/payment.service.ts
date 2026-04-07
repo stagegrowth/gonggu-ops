@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { assertCampaignMutable } from "@/lib/services/campaign.service";
 
 export type PaymentMethod = "BANK_TRANSFER" | "DEPOSIT" | "CASH" | "OTHER";
 
@@ -23,9 +24,13 @@ export async function confirmPayment(params: {
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { id: params.orderId },
-      include: { payments: true },
+      include: {
+        payments: true,
+        campaign: { select: { id: true, status: true } },
+      },
     });
     if (!order) throw new Error("주문을 찾을 수 없습니다");
+    assertCampaignMutable(order.campaign);
     if (order.status === "CANCELLED")
       throw new Error("취소된 주문에는 결제를 확인할 수 없습니다");
 
@@ -104,9 +109,12 @@ export async function cancelPayment(paymentId: string) {
   return prisma.$transaction(async (tx) => {
     const payment = await tx.payment.findUnique({
       where: { id: paymentId },
-      include: { order: true },
+      include: {
+        order: { include: { campaign: { select: { id: true, status: true } } } },
+      },
     });
     if (!payment) throw new Error("결제를 찾을 수 없습니다");
+    assertCampaignMutable(payment.order.campaign);
     if (payment.status === "CANCELLED")
       throw new Error("이미 취소된 결제입니다");
 

@@ -6,6 +6,19 @@ import {
   getUnpaidOrders,
   type PaymentMethod,
 } from "@/lib/services/payment.service";
+import { CampaignLockedError } from "@/lib/services/campaign.service";
+
+function lockedResponse(error: CampaignLockedError) {
+  return NextResponse.json(
+    {
+      error: error.code,
+      message: error.message,
+      campaignId: error.campaignId,
+      status: error.status,
+    },
+    { status: 409 }
+  );
+}
 
 const ConfirmSchema = z.object({
   orderId: z.string().min(1),
@@ -41,6 +54,7 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof CampaignLockedError) return lockedResponse(error);
     console.error("Payment confirm error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "결제 확인 실패" },
@@ -58,6 +72,7 @@ export async function DELETE(req: NextRequest) {
     const result = await cancelPayment(id);
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof CampaignLockedError) return lockedResponse(error);
     console.error("Payment cancel error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "취소 실패" },

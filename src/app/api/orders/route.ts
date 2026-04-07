@@ -4,6 +4,7 @@ import {
   getOrders,
   OrderCreationBlockedError,
 } from "@/lib/services/order.service";
+import { CampaignLockedError } from "@/lib/services/campaign.service";
 
 export async function GET(req: NextRequest) {
   const campaignId =
@@ -27,6 +28,17 @@ export async function POST(req: NextRequest) {
     const order = await createOrder(body);
     return NextResponse.json(order, { status: 201 });
   } catch (error) {
+    if (error instanceof CampaignLockedError) {
+      return NextResponse.json(
+        {
+          error: error.code,
+          message: error.message,
+          campaignId: error.campaignId,
+          status: error.status,
+        },
+        { status: 409 }
+      );
+    }
     if (error instanceof OrderCreationBlockedError) {
       return NextResponse.json(
         {

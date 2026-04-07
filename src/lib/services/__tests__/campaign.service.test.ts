@@ -2,8 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   CAMPAIGN_STATUSES,
   CampaignStatus,
+  CampaignLockedError,
+  assertCampaignMutable,
   canTransition,
   computeUnpaid,
+  isCampaignLocked,
   isOrderCreationBlocked,
 } from "@/lib/services/campaign.service";
 
@@ -138,5 +141,49 @@ describe("computeUnpaid", () => {
         ],
       })
     ).toBe(10000 + 15000);
+  });
+});
+
+describe("isCampaignLocked", () => {
+  const cases: Array<[CampaignStatus, boolean]> = [
+    ["DRAFT", false],
+    ["ACTIVE", false],
+    ["CLOSED", false],
+    ["SETTLED", true],
+  ];
+  for (const [status, expected] of cases) {
+    it(`${status} → ${expected}`, () => {
+      expect(isCampaignLocked(status)).toBe(expected);
+    });
+  }
+});
+
+describe("assertCampaignMutable", () => {
+  it("SETTLED 는 CampaignLockedError throw", () => {
+    try {
+      assertCampaignMutable({ id: "c1", status: "SETTLED" });
+      throw new Error("should have thrown");
+    } catch (e) {
+      expect(e).toBeInstanceOf(CampaignLockedError);
+      const err = e as CampaignLockedError;
+      expect(err.code).toBe("CAMPAIGN_LOCKED");
+      expect(err.campaignId).toBe("c1");
+      expect(err.status).toBe("SETTLED");
+    }
+  });
+  it("DRAFT 는 통과", () => {
+    expect(() =>
+      assertCampaignMutable({ id: "c1", status: "DRAFT" })
+    ).not.toThrow();
+  });
+  it("ACTIVE 는 통과", () => {
+    expect(() =>
+      assertCampaignMutable({ id: "c1", status: "ACTIVE" })
+    ).not.toThrow();
+  });
+  it("CLOSED 는 통과", () => {
+    expect(() =>
+      assertCampaignMutable({ id: "c1", status: "CLOSED" })
+    ).not.toThrow();
   });
 });
