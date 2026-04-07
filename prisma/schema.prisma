@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── 고객 ───
+
+model Customer {
+  id             String          @id @default(cuid())
+  name           String
+  phone          String?
+  address        String?
+  memo           String?
+  depositBalance Float           @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  aliases        ChatAlias[]
+  orders         Order[]
+  depositLedger  DepositLedger[]
+}
+
+model ChatAlias {
+  id         String   @id @default(cuid())
+  customerId String
+  alias      String
+  source     String   @default("manual") // manual | auto
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([alias])
+}
+
+// ─── 공동구매 캠페인 ───
+
+model Campaign {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  status      String   @default("DRAFT") // DRAFT | ACTIVE | CLOSED | SETTLED
+  startDate   DateTime?
+  endDate     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products    Product[]
+  orders      Order[]
+  chatUploads ChatUpload[]
+}
+
+model Product {
+  id          String  @id @default(cuid())
+  campaignId  String
+  name        String
+  price       Float
+  unit        String  @default("개") // 개, 박스, kg, 팩, 세트
+  maxQuantity Int?
+  isActive    Boolean @default(true)
+
+  campaign Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  options  ProductOption[]
+  items    OrderItem[]
+}
+
+model ProductOption {
+  id              String @id @default(cuid())
+  productId       String
+  name            String
+  priceAdjustment Float  @default(0)
+
+  product Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  items   OrderItem[]
+}
+
+// ─── 주문 ───
+
+model Order {
+  id              String   @id @default(cuid())
+  orderNumber     String   @unique
+  customerId      String
+  campaignId      String
+  status          String   @default("PENDING") // PENDING | CONFIRMED | PAID | PREPARING | SHIPPING | COMPLETED | CANCELLED
+  totalAmount     Float    @default(0)
+  shippingAddress String?
+  memo            String?
+  source          String   @default("MANUAL") // CHAT_PARSE | MANUAL | WEB
+  sourceMessageId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  customer      Customer             @relation(fields: [customerId], references: [id])
+  campaign      Campaign             @relation(fields: [campaignId], references: [id])
+  items         OrderItem[]
+  statusHistory OrderStatusHistory[]
+  payments      Payment[]
+}
+
+model OrderItem {
+  id        String @id @default(cuid())
+  orderId   String
+  productId String
+  optionId  String?
+  quantity  Int
+  unitPrice Float
+  subtotal  Float
+
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product        @relation(fields: [productId], references: [id])
+  option  ProductOption? @relation(fields: [optionId], references: [id])
+}
+
+model OrderStatusHistory {
+  id         String   @id @default(cuid())
+  orderId    String
+  fromStatus String?
+  toStatus   String
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+// ─── 결제/예치금 ───
+
+model Payment {
+  id          String    @id @default(cuid())
+  orderId     String
+  method      String // BANK_TRANSFER | DEPOSIT | CASH | OTHER
+  amount      Float
+  status      String    @default("PENDING") // PENDING | CONFIRMED | CANCELLED
+  confirmedAt DateTime?
+  memo        String?
+  createdAt   DateTime  @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model DepositLedger {
+  id          String   @id @default(cuid())
+  customerId  String
+  type        String // DEPOSIT | WITHDRAW | REFUND | ADJUSTMENT
+  amount      Float // 양수: 증가, 음수: 감소
+  balance     Float // 변동 후 잔액
+  orderId     String?
+  description String
+  createdAt   DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id])
+}
+
+// ─── 대화 파싱 ───
+
+model ChatUpload {
+  id           String   @id @default(cuid())
+  filename     String
+  uploadType   String   @default("ORDER_PARSE") // ORDER_PARSE | ANALYSIS
+  rawContent   String
+  messageCount Int      @default(0)
+  status       String   @default("UPLOADED") // UPLOADED | PARSING | PARSED | REVIEWED
+  campaignId   String?
+  createdAt    DateTime @default(now())
+
+  campaign Campaign?     @relation(fields: [campaignId], references: [id])
+  messages ChatMessage[]
+}
+
+model ChatMessage {
+  id           String   @id @default(cuid())
+  uploadId     String
+  timestamp    DateTime
+  sender       String
+  content      String
+  messageIndex Int
+  contentHash  String? // 중복 감지용
+
+  upload      ChatUpload   @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  parsedIntent ParsedIntent?
+
+  @@unique([contentHash])
+}
+
+model ParsedIntent {
+  id            String   @id @default(cuid())
+  messageId     String   @unique
+  intentType    String // ORDER | CHANGE | CANCEL | PAYMENT | INQUIRY | CHAT | UNKNOWN
+  confidence    Float
+  extractedData String   @default("{}") // JSON
+  parserVersion String   @default("rule-v1")
+  createdAt     DateTime @default(now())
+
+  message    ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reviewTask ReviewTask?
+}
+
+model ReviewTask {
+  id              String    @id @default(cuid())
+  parsedIntentId  String    @unique
+  status          String    @default("PENDING") // PENDING | APPROVED | MODIFIED | REJECTED
+  reviewedData    String?   // JSON
+  rejectionReason String?
+  resultOrderId   String?
+  createdAt       DateTime  @default(now())
+  reviewedAt      DateTime?
+
+  parsedIntent ParsedIntent @relation(fields: [parsedIntentId], references: [id], onDelete: Cascade)
+}
