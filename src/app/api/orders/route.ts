@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createOrder, getOrders } from "@/lib/services/order.service";
+import {
+  createOrder,
+  getOrders,
+  OrderCreationBlockedError,
+} from "@/lib/services/order.service";
 
 export async function GET(req: NextRequest) {
   const campaignId =
@@ -23,6 +27,16 @@ export async function POST(req: NextRequest) {
     const order = await createOrder(body);
     return NextResponse.json(order, { status: 201 });
   } catch (error) {
+    if (error instanceof OrderCreationBlockedError) {
+      return NextResponse.json(
+        {
+          error: error.code,
+          message: error.message,
+          campaignStatus: error.campaignStatus,
+        },
+        { status: 400 }
+      );
+    }
     console.error("Order create error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "생성 실패" },

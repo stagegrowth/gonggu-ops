@@ -1,4 +1,15 @@
 import { prisma } from "@/lib/db";
+import { isOrderCreationBlocked } from "@/lib/services/campaign.service";
+
+export class OrderCreationBlockedError extends Error {
+  code = "CAMPAIGN_NOT_ACCEPTING_ORDERS" as const;
+  constructor(public campaignStatus: string) {
+    super(
+      `현재 캠페인 상태(${campaignStatus})에서는 신규 주문을 생성할 수 없습니다.`
+    );
+    this.name = "OrderCreationBlockedError";
+  }
+}
 
 function generateOrderNumber(): string {
   const now = new Date();
@@ -20,6 +31,16 @@ export async function createOrder(params: {
   shippingAddress?: string;
   memo?: string;
 }) {
+  // 캠페인 상태 가드: DRAFT/CLOSED/SETTLED 차단
+  const campaign = await prisma.campaign.findUnique({
+    where: { id: params.campaignId },
+    select: { status: true },
+  });
+  if (!campaign) throw new Error(`Campaign not found: ${params.campaignId}`);
+  if (isOrderCreationBlocked(campaign.status)) {
+    throw new OrderCreationBlockedError(campaign.status);
+  }
+
   // 상품 가격 조회
   const productIds = params.items.map((i) => i.productId);
   const products = await prisma.product.findMany({

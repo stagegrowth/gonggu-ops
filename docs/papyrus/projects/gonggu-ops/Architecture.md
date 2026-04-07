@@ -40,7 +40,8 @@ src/
 │   ├── chat/review/page.tsx      # 검수 큐
 │   ├── import-export/page.tsx    # 엑셀
 │   └── api/
-│       ├── campaigns/
+│       ├── campaigns/            # [id]/status PATCH = 상태 전이
+
 │       ├── customers/
 │       ├── orders/[id]/
 │       ├── chat/
@@ -59,7 +60,8 @@ src/
 │   ├── services/
 │   │   ├── chat.service.ts
 │   │   ├── order.service.ts
-│   │   └── deposit.service.ts
+│   │   ├── deposit.service.ts
+│   │   └── campaign.service.ts   # 상태 머신, computeUnpaid, transitionCampaignStatus
 │   └── utils/excel.ts
 prisma/
 ├── schema.prisma
@@ -80,6 +82,7 @@ prisma/
 - **검수 큐 패턴** — 자동 파싱 결과를 곧바로 주문화하지 않고 `ParsedIntent → ReviewTask → Order`. 운영자 신뢰 확보 + 학습 데이터 축적.
 - **DepositLedger 잔액 동시 기록** — 각 ledger row가 변동 후 `balance` 를 가지고 있어 잔액 재계산 없이 조회 가능. 정합성은 트랜잭션으로 보장 필요.
 - **MANUAL/CHAT_PARSE/WEB source 구분** — 주문 origin 추적 → 향후 Phase 3 웹 주문 채널 도입 시 통합 운영.
+- **캠페인 상태 머신** — `DRAFT/ACTIVE/CLOSED/SETTLED` 4값. `campaign.service.ts` 에 전이 규칙(`canTransition`), 미수금 계산(`computeUnpaid`, CONFIRMED Payment 기준), 주문 생성 차단 판정(`isOrderCreationBlocked`) 을 응집. `createOrder` 에서 단일 가드 → API/검수 큐 모두 커버. 전이 API: `PATCH /api/campaigns/[id]/status` (400/404/409).
 
 ## 7. 실행
 ```bash

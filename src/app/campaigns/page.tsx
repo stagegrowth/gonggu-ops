@@ -22,7 +22,7 @@ interface Campaign {
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
   DRAFT: { label: "준비", color: "bg-gray-100 text-gray-700" },
   ACTIVE: { label: "진행중", color: "bg-green-100 text-green-700" },
-  CLOSED: { label: "마감", color: "bg-yellow-100 text-yellow-700" },
+  CLOSED: { label: "마감", color: "bg-amber-100 text-amber-700" },
   SETTLED: { label: "정산완료", color: "bg-blue-100 text-blue-700" },
 };
 

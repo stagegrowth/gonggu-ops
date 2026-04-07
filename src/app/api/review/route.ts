@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getReviewQueue, reviewIntent } from "@/lib/services/chat.service";
+import { OrderCreationBlockedError } from "@/lib/services/order.service";
 
 export async function GET(req: NextRequest) {
   const status = req.nextUrl.searchParams.get("status") || "PENDING";
@@ -51,6 +52,16 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof OrderCreationBlockedError) {
+      return NextResponse.json(
+        {
+          error: error.code,
+          message: error.message,
+          campaignStatus: error.campaignStatus,
+        },
+        { status: 400 }
+      );
+    }
     console.error("Review error:", error);
     return NextResponse.json({ error: "검수 실패" }, { status: 500 });
   }
