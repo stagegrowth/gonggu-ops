@@ -34,6 +34,17 @@ status: done
   - `.claude/settings.json`, `.claude/hooks/papyrus-record-check.sh`
   - `docs/papyrus/**`
 
+### 추가 작업 — 멀티 에이전트 자동 사이클 시스템 구축
+- `docs/papyrus/backlog.md` 신설 — P0~P3 우선순위 큐. 입금 자동 매칭, 정산완료 워크플로우, LLM 파서 등 후속 작업 등록
+- `.claude/agents/` 5종 신설:
+  - `planner.md` — backlog + Architecture/_knowledge/lessons 읽고 작업 1개 선정 + 설계 산출 (코드 미터치)
+  - `implementer.md` — 설계대로 코드 작성, tsc/build 통과까지. 관행 위반 금지(서버 컴포넌트 onClick, Buffer 캐스팅 등)
+  - `tester.md` — 순수 함수/서비스 단위 테스트 작성, DB 모킹 금지
+  - `reviewer.md` — git diff 검토, 회고 + lesson 후보 + 후속 작업 제안
+  - `doc-keeper.md` — Record/_knowledge/Architecture/backlog/lesson candidate 갱신, 코드 미터치
+- `.claude/commands/auto-cycle.md` 신설 — 6단계 오케스트레이션. 게이트 2개(작업 선정 후 / 커밋 전), 1단계 1회 재시도만 허용, 사이클당 1작업
+- `CLAUDE.md` 에 자동 사이클 섹션 추가
+
 ### 추가 작업 — 파서 분류 통계 대시보드 (우선순위 5)
 - 신규: `src/app/chat/stats/page.tsx` (서버 컴포넌트)
   - 요약: 누적 메시지, 파싱 시도, 평균 confidence, 저신뢰(<0.6) 건수
